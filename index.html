@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>鐵碳平衡圖分析器 (Fe-C Phase Diagram)</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+        }
+        .control-panel {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 20px;
+        }
+        .input-group {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        label {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #34495e;
+        }
+        input[type="number"] {
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #bdc3c7;
+            border-radius: 4px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.3s;
+            align-self: flex-end;
+            margin-top: 24px;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        .result-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border-left: 5px solid #3498db;
+        }
+        .card h3 {
+            margin-top: 0;
+            color: #2c3e50;
+            font-size: 1.1em;
+            margin-bottom: 10px;
+        }
+        .card p {
+            margin: 5px 0;
+            font-size: 1.05em;
+            color: #555;
+            line-height: 1.5;
+        }
+        .highlight {
+            font-weight: bold;
+            color: #e74c3c;
+        }
+        @media (max-width: 600px) {
+            .control-panel {
+                flex-direction: column;
+            }
+            .result-grid {
+                grid-template-columns: 1fr;
+            }
+            button {
+                align-self: stretch;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>鐵碳平衡圖分析器</h1>
+
+    <div class="control-panel">
+        <div class="input-group">
+            <label for="carbon">初始碳含量 Co (wt% C)</label>
+            <input type="number" id="carbon" value="0.4" step="0.01" min="0" max="6.67">
+        </div>
+        <div class="input-group">
+            <label for="temp">當前溫度 T (°C)</label>
+            <input type="number" id="temp" value="700" step="1" min="20" max="1600">
+        </div>
+        <button onclick="calculatePhase()">計算分析</button>
+    </div>
+
+    <div class="result-grid" id="results" style="display: none;">
+        <div class="card">
+            <h3>1. 所在相圖區域</h3>
+            <p id="res-region" class="highlight">--</p>
+            <p id="res-desc" style="font-size: 0.9em; color: #7f8c8d;"></p>
+        </div>
+        <div class="card">
+            <h3>2. 金屬成分 (相邊界碳濃度)</h3>
+            <p id="res-comp">--</p>
+        </div>
+        <div class="card">
+            <h3>3. 相成分比例 (槓桿原理)</h3>
+            <p id="res-fraction">--</p>
+        </div>
+        <div class="card">
+            <h3>4. 常溫預估機械性質</h3>
+            <p id="res-mech">--</p>
+            <p style="font-size: 0.85em; color: #7f8c8d; margin-top: 10px;">*強度以慢冷至常溫之常規鋼材為基準預估</p>
+        </div>
+    </div>
+
+    <script>
+        function calculatePhase() {
+            const C0 = parseFloat(document.getElementById('carbon').value);
+            const T = parseFloat(document.getElementById('temp').value);
+
+            if (C0 < 0 || C0 > 6.67) {
+                alert("請輸入有效的碳含量 (0 ~ 6.67%)");
+                return;
+            }
+
+            let region = "";
+            let desc = "";
+            let comp = "";
+            let fraction = "";
+            let mech = "";
+
+            // 1. 常溫機械性質預估 (Mechanical Properties at Room Temp)
+            if (C0 <= 0.76) {
+                const yieldStr = (120 + 430 * (C0 / 0.76)).toFixed(1);
+                const tensileStr = (280 + 520 * (C0 / 0.76)).toFixed(1);
+                mech = `降伏強度 (Yield): <span class="highlight">${yieldStr} MPa</span><br>抗拉強度 (Tensile): <span class="highlight">${tensileStr} MPa</span>`;
+            } else if (C0 > 0.76 && C0 <= 2.14) {
+                const yieldStr = 480; 
+                const tensileStr = (800 - 150 * ((C0 - 0.76) / 1.38)).toFixed(1);
+                mech = `降伏強度 (Yield): <span class="highlight">~${yieldStr} MPa</span><br>抗拉強度 (Tensile): <span class="highlight">${tensileStr} MPa</span><br><small>(網狀碳化三鐵出現，抗拉強度微降)</small>`;
+            } else {
+                mech = `屬於鑄鐵範圍 (Cast Iron)<br>材質脆硬，無明顯降伏點。<br>抗拉強度變異大 (100~400 MPa 取決於鑄造條件)。`;
+            }
+
+            // 2 & 3. 判斷相區、相成分與比例
+            // 簡化之相界線計算
+            const C_alpha_RT = 0.008;
+            const C_alpha_727 = 0.022;
+            const C_eutectoid = 0.76;
+            const C_gamma_max = 2.14;
+            const C_Fe3C = 6.67;
+
+            if (T < 727) {
+                // T < 727°C: α + Fe3C 區域
+                let C_alpha_T = C_alpha_RT + (C_alpha_727 - C_alpha_RT) * ((T - 20) / (727 - 20));
+                if (T < 20) C_alpha_T = C_alpha_RT;
+
+                if (C0 <= C_alpha_T) {
+                    region = "α (Ferrite) 單相區";
+                    desc = "肥粒鐵 (α)：碳在BCC鐵中的間隙固溶體，常溫下強度低、延展性極佳。";
+                    comp = `C_α = ${C0.toFixed(3)} wt%`;
+                    fraction = `W_α = 100%`;
+                } else {
+                    region = "α + Fe3C 雙相區";
+                    desc = "主要由肥粒鐵(固溶體)與碳化三鐵(金屬間化合物)組成，常溫下形成波來鐵組織。";
+                    comp = `C_α = ${C_alpha_T.toFixed(3)} wt%<br>C_Fe3C = ${C_Fe3C} wt%`;
+                    
+                    let W_alpha = ((C_Fe3C - C0) / (C_Fe3C - C_alpha_T)) * 100;
+                    let W_Fe3C = ((C0 - C_alpha_T) / (C_Fe3C - C_alpha_T)) * 100;
+                    
+                    fraction = `肥粒鐵 (W_α): <span class="highlight">${W_alpha.toFixed(1)}%</span><br>碳化三鐵 (W_Fe3C): <span class="highlight">${W_Fe3C.toFixed(1)}%</span>`;
+                }
+            } 
+            else if (T >= 727 && T < 1147) {
+                // A3 線 (Austenite 轉 Ferrite) 粗略簡化: 912°C 至 727°C
+                let T_A3 = 912 - ((912 - 727) / C_eutectoid) * C0;
+                // Acm 線 (Austenite 轉 Fe3C) 粗略簡化: 727°C 至 1147°C
+                let T_Acm = 727 + ((1147 - 727) / (C_gamma_max - C_eutectoid)) * (C0 - C_eutectoid);
+
+                if (C0 <= C_eutectoid && T < T_A3) {
+                    region = "α + γ 雙相區";
+                    desc = "肥粒鐵 (BCC固溶體) 與 奧斯田鐵 (FCC固溶體) 共存。";
+                    let C_gamma_T = (912 - T) / ((912 - 727) / C_eutectoid);
+                    let C_alpha_T = 0.022 * ((912 - T) / (912 - 727)); // 簡化
+                    comp = `C_α ≈ ${C_alpha_T.toFixed(3)} wt%<br>C_γ ≈ ${C_gamma_T.toFixed(2)} wt%`;
+                    let W_alpha = ((C_gamma_T - C0) / (C_gamma_T - C_alpha_T)) * 100;
+                    let W_gamma = ((C0 - C_alpha_T) / (C_gamma_T - C_alpha_T)) * 100;
+                    fraction = `α (W_α): <span class="highlight">${W_alpha.toFixed(1)}%</span><br>γ (W_γ): <span class="highlight">${W_gamma.toFixed(1)}%</span>`;
+                } 
+                else if (C0 > C_eutectoid && T < T_Acm) {
+                    region = "γ + Fe3C 雙相區";
+                    desc = "奧斯田鐵 (FCC固溶體) 與 碳化三鐵 共存。";
+                    let C_gamma_T = C_eutectoid + (T - 727) * ((C_gamma_max - C_eutectoid) / (1147 - 727));
+                    comp = `C_γ ≈ ${C_gamma_T.toFixed(2)} wt%<br>C_Fe3C = ${C_Fe3C} wt%`;
+                    let W_gamma = ((C_Fe3C - C0) / (C_Fe3C - C_gamma_T)) * 100;
+                    let W_Fe3C = ((C0 - C_gamma_T) / (C_Fe3C - C_gamma_T)) * 100;
+                    fraction = `γ (W_γ): <span class="highlight">${W_gamma.toFixed(1)}%</span><br>Fe3C (W_Fe3C): <span class="highlight">${W_Fe3C.toFixed(1)}%</span>`;
+                }
+                else {
+                    region = "γ (Austenite) 單相區";
+                    desc = "奧斯田鐵 (γ)：碳在FCC鐵中的間隙固溶體，高溫穩定相，具有良好的加工性。";
+                    comp = `C_γ = ${C0.toFixed(2)} wt%`;
+                    fraction = `W_γ = 100%`;
+                }
+            } 
+            else {
+                // T >= 1147°C 簡化為高溫區提示
+                region = "高溫區 (Liquid / 混合)";
+                desc = "超過共晶溫度 (1147°C)，系統進入熔融液相 (Liquid) 或 L+γ 等高溫區域。";
+                comp = "因溫度過高，超出此程式靜態結線計算範圍。";
+                fraction = "請參考高溫相圖液相線。";
+            }
+
+            // 更新 UI 顯示
+            document.getElementById('res-region').innerText = region;
+            document.getElementById('res-desc').innerText = desc;
+            document.getElementById('res-comp').innerHTML = comp;
+            document.getElementById('res-fraction').innerHTML = fraction;
+            document.getElementById('res-mech').innerHTML = mech;
+            
+            document.getElementById('results').style.display = 'grid';
+        }
+    </script>
+</body>
+</html>
